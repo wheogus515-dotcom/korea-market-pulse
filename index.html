@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>증시 한눈에</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="코스피·코스닥, 미국 대표지수, 환율, 원자재를 한 화면에서.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0e13">
+
+<!-- iOS 사파리 '홈 화면에 추가'용 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="증시 한눈에">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-192.png" sizes="192x192">
+<link rel="manifest" href="/manifest.json">
+
+<style>
+  :root {
+    --bg: #0a0c10;
+    --card: #14181f;
+    --card-press: #1b212b;
+    --line: rgba(255, 255, 255, .07);
+    --text: #eef1f5;
+    --muted: #8b95a5;
+    --dim: #626c7a;
+    --up: #ff5a6e;
+    --down: #4c8dff;
+    --flat: #9aa4b2;
+    --bar: rgba(9, 11, 15, .78);
+  }
+
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f1f3f6;
+      --card: #ffffff;
+      --card-press: #f4f6f9;
+      --line: rgba(15, 20, 25, .08);
+      --text: #101418;
+      --muted: #6b7684;
+      --dim: #9aa3af;
+      --up: #e0334c;
+      --down: #2b6ee8;
+      --flat: #8b95a5;
+      /* iOS 상태바(검은 반투명)가 항상 읽히도록 상단 바는 두 테마 모두 어둡게 둔다 */
+      --bar: rgba(13, 17, 23, .92);
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard",
+      "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: 260px;
+    background: radial-gradient(120% 100% at 50% 0%, rgba(76, 141, 255, .13), transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ---------------------------------------------------------- top bar */
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--bar);
+    -webkit-backdrop-filter: saturate(180%) blur(18px);
+    backdrop-filter: saturate(180%) blur(18px);
+    border-bottom: 1px solid rgba(255, 255, 255, .06);
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .bar-in {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 10px 16px 11px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand { flex: 1 1 auto; min-width: 0; }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: #f7f9fc;
+    line-height: 1.25;
+  }
+
+  .brand .stamp {
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: #95a0b0;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .brand .stamp b { color: #cfd6e0; font-weight: 600; }
+
+  .rf {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, .12);
+    background: rgba(255, 255, 255, .06);
+    color: #e8edf5;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background .15s ease, transform .15s ease;
+  }
+
+  .rf:active { transform: scale(.93); background: rgba(255, 255, 255, .14); }
+  .rf svg { width: 19px; height: 19px; }
+  .rf.busy svg { animation: spin .9s linear infinite; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------------------------------------------------------- layout */
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 16px 16px calc(26px + env(safe-area-inset-bottom));
+  }
+
+  .grp { margin-top: 20px; }
+  .grp:first-child { margin-top: 2px; }
+
+  .grp-h {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 0 2px 8px;
+  }
+
+  .grp-h h2 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .01em;
+    color: var(--text);
+  }
+
+  .grp-h span {
+    font-size: 11.5px;
+    color: var(--dim);
+  }
+
+  .grid {
+    display: grid;
+    gap: 9px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (min-width: 700px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (min-width: 1000px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+  /* ---------------------------------------------------------- card */
+  .card {
+    --accent: var(--flat);
+    border-radius: 15px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    overflow: hidden;
+    color: var(--text);
+    transition: background .15s ease, border-color .15s ease;
+  }
+
+  .card.up { --accent: var(--up); }
+  .card.down { --accent: var(--down); }
+
+  .card:active { background: var(--card-press); }
+  .card.open { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+
+  .hit {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 11px 12px 10px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .c-top {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .c-name {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: -.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .c-time {
+    margin-left: auto;
+    flex: none;
+    font-size: 10.5px;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .c-price {
+    margin-top: 5px;
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.02em;
+  }
+
+  .c-price .v {
+    font-size: clamp(19px, 5.4vw, 23px);
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
+  .c-price .u {
+    font-size: 10.5px;
+    font-weight: 600;
+    opacity: .75;
+  }
+
+  .c-price.none { color: var(--dim); }
+
+  .c-chg {
+    margin-top: 2px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+  }
+
+  .c-chg .ar { font-size: 8.5px; transform: translateY(-.5px); }
+  .c-chg .none { color: var(--dim); }
+
+  .spark {
+    display: block;
+    width: 100%;
+    height: 34px;
+    margin: 7px 0 1px;
+    color: var(--accent);
+    overflow: visible;
+  }
+
+  .spark .area { fill: currentColor; opacity: .11; stroke: none; }
+  .spark .line { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .spark.empty { color: var(--dim); }
+
+  /* expandable detail */
+  .dt {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows .26s cubic-bezier(.3, .8, .3, 1);
+  }
+
+  .card.open .dt { grid-template-rows: 1fr; }
+
+  .dt-in { overflow: hidden; }
+
+  .dt-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 9px 0 1px;
+    border-top: 1px solid var(--line);
+    margin-top: 8px;
+  }
+
+  .dt-cell { min-width: 0; }
+
+  .dt-cell dt {
+    font-size: 10.5px;
+    color: var(--dim);
+    margin: 0 0 1px;
+  }
+
+  .dt-cell dd {
+    margin: 0;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .dt-cell dd.up { color: var(--up); }
+  .dt-cell dd.down { color: var(--down); }
+
+  /* ---------------------------------------------------------- states */
+  .skeleton {
+    height: 118px;
+    border-radius: 15px;
+    background: linear-gradient(100deg, var(--card) 30%, var(--card-press) 50%, var(--card) 70%);
+    background-size: 220% 100%;
+    animation: shimmer 1.3s ease-in-out infinite;
+    border: 1px solid var(--line);
+  }
+
+  @keyframes shimmer { from { background-position: 120% 0; } to { background-position: -40% 0; } }
+
+  .notice {
+    margin: 26px auto;
+    max-width: 420px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13.5px;
+    line-height: 1.6;
+  }
+
+  .notice strong { display: block; color: var(--text); font-size: 15px; margin-bottom: 6px; }
+
+  .notice button {
+    margin-top: 14px;
+    padding: 9px 18px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .foot {
+    margin-top: 26px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 11px;
+    line-height: 1.7;
+    color: var(--dim);
+  }
+
+  .foot b { color: var(--muted); font-weight: 600; }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 16px);
+    max-width: min(92vw, 420px);
+    padding: 10px 16px;
+    border-radius: 999px;
+    background: rgba(24, 29, 37, .96);
+    color: #eef1f5;
+    font-size: 12.5px;
+    border: 1px solid rgba(255, 255, 255, .1);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease;
+    z-index: 40;
+    text-align: center;
+  }
+
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .tip {
+    margin-top: 18px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 13px;
+    border-radius: 13px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .tip b { color: var(--text); }
+
+  .tip button {
+    margin-left: auto;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 0;
+    background: transparent;
+    color: var(--dim);
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="bar-in">
+    <div class="brand">
+      <h1>증시 한눈에</h1>
+      <div class="stamp" id="stamp" aria-live="polite">불러오는 중…</div>
+    </div>
+    <button class="rf" id="refresh" aria-label="새로고침" title="새로고침">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"></path>
+        <path d="M20.6 4.2v4.9h-4.9"></path>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<main class="wrap" id="board" aria-busy="true"></main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var board = document.getElementById('board');
+  var stampEl = document.getElementById('stamp');
+  var rfBtn = document.getElementById('refresh');
+  var toastEl = document.getElementById('toast');
+  var CACHE_KEY = 'market-pulse.v1';
+  var payload = null;
+  var loading = false;
+  var toastTimer = null;
+
+  /* ---------------------------------------------------------- helpers */
+
+  function numFormat(v, d) {
+    if (v === null || v === undefined || !isFinite(v)) return '—';
+    var dec = d === undefined ? 2 : d;
+    try {
+      return Number(v).toLocaleString('ko-KR', {
+        minimumFractionDigits: dec,
+        maximumFractionDigits: dec
+      });
+    } catch (e) {
+      return String(v);
+    }
+  }
+
+  function dirOf(v) {
+    if (v === null || v === undefined || !isFinite(v) || Math.abs(v) < 1e-9) return 'flat';
+    return v > 0 ? 'up' : 'down';
+  }
+
+  function arrowOf(dir) { return dir === 'up' ? '▲' : dir === 'down' ? '▼' : '–'; }
+
+  // 좁은 카드 안에서 고가/저가가 잘리지 않도록, 1000 이상은 소수점을 접는다
+  function detailFormat(v, dec) {
+    if (v === null || v === undefined || !isFinite(v)) return '—';
+    return numFormat(v, Math.abs(v) >= 1000 ? 0 : dec);
+  }
+
+  function signedPct(v) {
+    if (v === null || v === undefined || !isFinite(v)) return '—';
+    return (v > 0 ? '+' : '') + v.toFixed(2) + '%';
+  }
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 3200);
+  }
+
+  /* ---------------------------------------------------------- render */
+
+  function sparkPath(values, w, h) {
+    if (!values || values.length < 3) return null;
+    var min = Math.min.apply(null, values);
+    var max = Math.max.apply(null, values);
+    var span = max - min;
+    if (!isFinite(span)) return null;
+    if (span === 0) span = Math.abs(max) || 1;
+    var n = values.length;
+    var pad = 2;
+    var pts = [];
+    for (var i = 0; i < n; i++) {
+      var x = (i / (n - 1)) * w;
+      var y = pad + (1 - (values[i] - min) / span) * (h - pad * 2);
+      pts.push([x, y]);
+    }
+    var line = 'M' + pts.map(function (p) { return p[0].toFixed(2) + ' ' + p[1].toFixed(2); }).join('L');
+    var area = line + 'L' + w.toFixed(2) + ' ' + h + 'L0 ' + h + 'Z';
+    return { line: line, area: area };
+  }
+
+  function sparkSVG(item, dir) {
+    var path = sparkPath(item.spark, 100, 34);
+    if (!path) {
+      return '<svg class="spark empty" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"></svg>';
+    }
+    return '<svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true">' +
+      '<path class="area" d="' + path.area + '"></path>' +
+      '<path class="line" d="' + path.line + '"></path>' +
+      '</svg>';
+  }
+
+  function cardHTML(item) {
+    var dir = dirOf(item.change_pct);
+    var dec = item.decimals === undefined ? 2 : item.decimals;
+    var hasPrice = item.price !== null && item.price !== undefined;
+    var cls = 'card ' + dir;
+    var timeTxt = (item.market_label || '').replace(/^\d{2}\/\d{2}\s+/, '');
+    var monthDir = dirOf(item.month_pct);
+
+    return '' +
+      '<article class="' + cls + '" data-id="' + item.id + '">' +
+        '<button class="hit" aria-expanded="false" aria-label="' + item.name + ' 자세히">' +
+          '<div class="c-top">' +
+            '<span class="c-name">' + item.name + '</span>' +
+            '<span class="c-time">' + timeTxt + '</span>' +
+          '</div>' +
+          '<div class="c-price' + (hasPrice ? '' : ' none') + '">' +
+            '<span class="v">' + (hasPrice ? numFormat(item.price, dec) : '—') + '</span>' +
+            (item.unit ? '<span class="u">' + item.unit + '</span>' : '') +
+          '</div>' +
+          '<div class="c-chg">' +
+            (hasPrice
+              ? '<span class="ar">' + arrowOf(dir) + '</span>' +
+                '<span>' + numFormat(item.change, dec) + '</span>' +
+                '<span>' + signedPct(item.change_pct) + '</span>'
+              : '<span class="none">시세 없음</span>') +
+          '</div>' +
+          sparkSVG(item, dir) +
+          '<div class="dt"><div class="dt-in"><div class="dt-grid">' +
+            '<div class="dt-cell"><dt>고가</dt><dd>' + detailFormat(item.high, dec) + '</dd></div>' +
+            '<div class="dt-cell"><dt>저가</dt><dd>' + detailFormat(item.low, dec) + '</dd></div>' +
+            '<div class="dt-cell"><dt>1개월</dt><dd class="' + monthDir + '">' + signedPct(item.month_pct) + '</dd></div>' +
+          '</div></div></div>' +
+        '</button>' +
+      '</article>';
+  }
+
+  function render(data) {
+    payload = data;
+    var groups = (data && data.groups) || [];
+    var html = '';
+    var openIds = {};
+
+    Array.prototype.forEach.call(document.querySelectorAll('.card.open'), function (el) {
+      openIds[el.getAttribute('data-id')] = true;
+    });
+
+    groups.forEach(function (g) {
+      if (!g.items || !g.items.length) return;
+      html += '<section class="grp"><div class="grp-h"><h2>' + g.label + '</h2><span>' + (g.note || '') + '</span></div>' +
+        '<div class="grid">' + g.items.map(cardHTML).join('') + '</div></section>';
+    });
+
+    if (!html) {
+      board.innerHTML = '<div class="notice"><strong>시세를 불러오지 못했어요</strong>' +
+        '잠시 뒤 다시 시도해 주세요.<button type="button" id="retry">다시 시도</button></div>';
+      board.setAttribute('aria-busy', 'false');
+      var retry = document.getElementById('retry');
+      if (retry) retry.addEventListener('click', function () { load(true); });
+      stampEl.textContent = '연결 실패';
+      return;
+    }
+
+    var sources = (data.sources || []).map(function (s) {
+      return { naver: '네이버 금융', eastmoney: '이스트머니', yahoo: '야후 파이낸스', sina: '시나' }[s] || s;
+    });
+
+    html += '<div class="foot"><b>시세 출처</b> ' + (sources.join(' · ') || '—') +
+      '<br>1분 캐시 · 지연 시세가 있을 수 있어요 · 참고용으로만 봐 주세요</div>';
+
+    if (!isStandalone()) {
+      html += '<div class="tip" id="tip"><span><b>홈 화면에 추가</b>하면 앱처럼 열려요. 사파리 아래 공유 버튼 → 홈 화면에 추가</span>' +
+        '<button type="button" aria-label="안내 닫기" id="tipClose">×</button></div>';
+    }
+
+    board.innerHTML = html;
+    board.setAttribute('aria-busy', 'false');
+
+    Object.keys(openIds).forEach(function (id) {
+      var el = board.querySelector('.card[data-id="' + id + '"]');
+      if (el) { el.classList.add('open'); var b = el.querySelector('.hit'); if (b) b.setAttribute('aria-expanded', 'true'); }
+    });
+
+    var tipClose = document.getElementById('tipClose');
+    if (tipClose) {
+      tipClose.addEventListener('click', function () {
+        var tip = document.getElementById('tip');
+        if (tip) tip.remove();
+        try { localStorage.setItem('market-pulse.tip', '1'); } catch (e) {}
+      });
+    }
+
+    var updated = data.updated || '';
+    var got = data.got, total = data.total;
+    var missing = total && got !== undefined && got < total;
+    stampEl.innerHTML = (updated ? '업데이트 <b>' + updated + '</b>' : '업데이트 —') +
+      (missing ? ' · 일부 지연' : '');
+  }
+
+  function isStandalone() {
+    try {
+      if (localStorage.getItem('market-pulse.tip') === '1') return true;
+    } catch (e) {}
+    return (window.navigator.standalone === true) ||
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  }
+
+  function skeletons() {
+    var html = '';
+    for (var i = 0; i < 4; i++) {
+      html += '<section class="grp"><div class="grp-h"><h2>&nbsp;</h2></div><div class="grid">' +
+        new Array(4).join('<div class="skeleton"></div>') + '</div></section>';
+    }
+    board.innerHTML = html;
+  }
+
+  /* ---------------------------------------------------------- data */
+
+  function readCache() {
+    try {
+      var raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      var data = JSON.parse(raw);
+      return data && data.groups && data.groups.length ? data : null;
+    } catch (e) { return null; }
+  }
+
+  function writeCache(data) {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch (e) {}
+  }
+
+  function load(force) {
+    if (loading) return;
+    loading = true;
+    rfBtn.classList.add('busy');
+
+    var url = '/api/market' + (force ? '?refresh=1&t=' + Date.now() : '');
+
+    fetch(url, { headers: { Accept: 'application/json' }, cache: force ? 'no-store' : 'default' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        if (!data || !data.ok || !data.groups) throw new Error((data && data.error) || 'empty');
+        writeCache(data);
+        render(data);
+      })
+      .catch(function () {
+        if (!payload) {
+          var cached = readCache();
+          if (cached) { render(cached); toast('최신 시세를 못 받았어요. 저장된 시세를 보여드려요.'); }
+          else {
+            board.innerHTML = '<div class="notice"><strong>시세를 불러오지 못했어요</strong>' +
+              '네트워크를 확인하고 다시 시도해 주세요.<button type="button" id="retry">다시 시도</button></div>';
+            stampEl.textContent = '연결 실패';
+            var retry = document.getElementById('retry');
+            if (retry) retry.addEventListener('click', function () { load(true); });
+          }
+        } else {
+          toast('새로고침에 실패했어요. 잠시 뒤 다시 시도해 주세요.');
+        }
+      })
+      .then(function () {
+        loading = false;
+        rfBtn.classList.remove('busy');
+      });
+  }
+
+  /* ---------------------------------------------------------- events */
+
+  board.addEventListener('click', function (ev) {
+    var hit = ev.target.closest ? ev.target.closest('.hit') : null;
+    if (!hit) return;
+    var card = hit.closest('.card');
+    if (!card) return;
+    var open = card.classList.toggle('open');
+    hit.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+
+  rfBtn.addEventListener('click', function () { load(true); });
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) load(true);
+  });
+
+  window.addEventListener('pageshow', function (ev) {
+    if (ev.persisted) load(true);
+  });
+
+  /* ---------------------------------------------------------- start */
+
+  var cached = readCache();
+  if (cached) render(cached);
+  else skeletons();
+  load(false);
+})();
+</script>
+</body>
+</html>
